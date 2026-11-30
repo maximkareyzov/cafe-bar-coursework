@@ -7,6 +7,7 @@
         xmlns:vm="clr-namespace:CafeBar.ViewModels"
         xmlns:staff="clr-namespace:CafeBar.Modules.StaffManagement.UI"
 		xmlns:menu="clr-namespace:CafeBar.Modules.MenuManagement.UI"
+		xmlns:tech="clr-namespace:CafeBar.Modules.TechCards.UI"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
         Title="Кафе-бар" Height="768" Width="1366" MinHeight="600" MinWidth="1000"
@@ -43,6 +44,9 @@
 					<inv:SuppliesView Margin="0,12,0,0" DataContext="{Binding Supplies}" />
 				</TabItem>
 			</TabControl>
+		</DataTemplate>
+		<DataTemplate DataType="{x:Type tech:TechCardsViewModel}">
+			<tech:TechCardsView />
 		</DataTemplate>
     </Window.Resources>
     <Grid>

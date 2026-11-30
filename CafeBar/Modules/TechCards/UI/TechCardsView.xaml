@@ -1,0 +1,55 @@
+﻿<UserControl x:Class="CafeBar.Modules.TechCards.UI.TechCardsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+	<UserControl.Resources>
+		<BooleanToVisibilityConverter x:Key="BooleanToVisibility" />
+	</UserControl.Resources>
+	<Grid>
+		<Grid.ColumnDefinitions>
+			<ColumnDefinition Width="*" />
+			<ColumnDefinition Width="20" />
+			<ColumnDefinition Width="1.3*" />
+		</Grid.ColumnDefinitions>
+		<DataGrid ItemsSource="{Binding MenuRows}" SelectedItem="{Binding SelectedMenu}"
+                  AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
+                  CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False"
+                  HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                  Background="White" BorderBrush="#DADDE3" HorizontalGridLinesBrush="#E6E8EC"
+                  RowHeight="32" FontSize="14">
+			<DataGrid.Columns>
+				<DataGridTextColumn Header="Позиция" Binding="{Binding Name}" Width="*" />
+				<DataGridTextColumn Header="Категория" Binding="{Binding CategoryName}" Width="120" />
+				<DataGridTextColumn Header="Техкарта" Binding="{Binding CardText}" Width="80" />
+				<DataGridTextColumn Header="Себест." Binding="{Binding Cost, StringFormat=0.00}" Width="80" />
+			</DataGrid.Columns>
+		</DataGrid>
+		<DockPanel Grid.Column="2">
+			<TextBlock DockPanel.Dock="Top" Text="{Binding Title}" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12" />
+			<StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12"
+                        Visibility="{Binding CanEdit, Converter={StaticResource BooleanToVisibility}}">
+				<Button Content="Добавить" Width="110" Height="34" Click="Add_Click" IsEnabled="{Binding IsMenuSelected}" />
+				<Button Content="Изменить" Width="110" Height="34" Margin="10,0,0,0" Click="Edit_Click" IsEnabled="{Binding IsLineSelected}" />
+				<Button Content="Убрать" Width="110" Height="34" Margin="10,0,0,0" Click="Delete_Click" IsEnabled="{Binding IsLineSelected}" />
+			</StackPanel>
+			<StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+				<TextBlock Text="{Binding CostText}" FontSize="15" FontWeight="SemiBold" />
+				<TextBlock Text="{Binding ProfitText}" FontSize="14" Margin="0,4,0,0" />
+				<TextBlock Text="{Binding YieldText}" FontSize="14" Foreground="#555E6B" Margin="0,4,0,0" />
+			</StackPanel>
+			<DataGrid ItemsSource="{Binding Lines}" SelectedItem="{Binding SelectedLine}"
+                      AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single"
+                      CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False"
+                      HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                      Background="White" BorderBrush="#DADDE3" HorizontalGridLinesBrush="#E6E8EC"
+                      RowHeight="32" FontSize="14">
+				<DataGrid.Columns>
+					<DataGridTextColumn Header="Ингредиент" Binding="{Binding IngredientName}" Width="*" />
+					<DataGridTextColumn Header="Ед." Binding="{Binding Unit}" Width="60" />
+					<DataGridTextColumn Header="Кол-во" Binding="{Binding Amount, StringFormat=0.###}" Width="90" />
+					<DataGridTextColumn Header="Цена" Binding="{Binding AvgPrice, StringFormat=0.00}" Width="80" />
+					<DataGridTextColumn Header="Стоимость" Binding="{Binding Cost, StringFormat=0.00}" Width="100" />
+				</DataGrid.Columns>
+			</DataGrid>
+		</DockPanel>
+	</Grid>
+</UserControl>

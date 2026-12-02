@@ -5,6 +5,7 @@ using CafeBar.Modules.StaffManagement.UI;
 using CafeBar.Modules.MenuManagement.UI;
 using CafeBar.Modules.Inventory.UI;
 using CafeBar.Modules.TechCards.UI;
+using CafeBar.Modules.OrderManagement.UI;
 
 namespace CafeBar.ViewModels;
 
@@ -75,6 +76,7 @@ public class MainViewModel : ViewModelBase
             "Меню" => new MenuViewModel(),
             "Склад" => new InventoryViewModel(),
             "Техкарты" => new TechCardsViewModel(),
+            "Заказы" => new OrdersViewModel(),
             _ => null
         };
     }

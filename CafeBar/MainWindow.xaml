@@ -8,6 +8,7 @@
         xmlns:staff="clr-namespace:CafeBar.Modules.StaffManagement.UI"
 		xmlns:menu="clr-namespace:CafeBar.Modules.MenuManagement.UI"
 		xmlns:tech="clr-namespace:CafeBar.Modules.TechCards.UI"
+		xmlns:ord="clr-namespace:CafeBar.Modules.OrderManagement.UI"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
         Title="Кафе-бар" Height="768" Width="1366" MinHeight="600" MinWidth="1000"
@@ -47,6 +48,9 @@
 		</DataTemplate>
 		<DataTemplate DataType="{x:Type tech:TechCardsViewModel}">
 			<tech:TechCardsView />
+		</DataTemplate>
+		<DataTemplate DataType="{x:Type ord:OrdersViewModel}">
+			<ord:OrdersView />
 		</DataTemplate>
     </Window.Resources>
     <Grid>

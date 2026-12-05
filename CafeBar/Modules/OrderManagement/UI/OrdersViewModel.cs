@@ -12,6 +12,7 @@ public class OrdersViewModel : ViewModelBase
     private OrderLineRow? _selectedLine;
     private string _title = "Выберите заказ";
     private string _totalText = string.Empty;
+    private string _discountText = string.Empty;
 
     public OrdersViewModel()
     {
@@ -31,6 +32,8 @@ public class OrdersViewModel : ViewModelBase
             if (!Set(ref _selectedOrder, value)) return;
             OnPropertyChanged(nameof(IsOrderSelected));
             OnPropertyChanged(nameof(CanEditOrder));
+            OnPropertyChanged(nameof(CanMarkReady));
+            OnPropertyChanged(nameof(CanCancel));
             LoadLines();
         }
     }
@@ -40,18 +43,29 @@ public class OrdersViewModel : ViewModelBase
         get => _selectedLine;
         set
         {
-            if (Set(ref _selectedLine, value)) OnPropertyChanged(nameof(IsLineSelected));
+            if (!Set(ref _selectedLine, value)) return;
+            OnPropertyChanged(nameof(IsLineSelected));
         }
     }
 
     public bool IsOrderSelected => _selectedOrder != null;
     public bool IsLineSelected => _selectedLine != null;
+
+    // менять состав и скидку можно только у открытого заказа
     public bool CanEditOrder => _selectedOrder?.Status == OrderStatuses.Open;
+    public bool CanMarkReady => _selectedOrder?.Status == OrderStatuses.Open;
+    public bool CanCancel => _selectedOrder?.Status is OrderStatuses.Open or OrderStatuses.Ready;
 
     public string Title
     {
         get => _title;
         private set => Set(ref _title, value);
+    }
+
+    public string DiscountText
+    {
+        get => _discountText;
+        private set => Set(ref _discountText, value);
     }
 
     public string TotalText
@@ -74,7 +88,6 @@ public class OrdersViewModel : ViewModelBase
         LoadLines();
     }
 
-    // true - заказ создан и выбран
     public bool CreateOrder(string type, string tableNumber, out string error)
     {
         error = string.Empty;
@@ -96,18 +109,30 @@ public class OrdersViewModel : ViewModelBase
         return ok;
     }
 
+    public bool ChangeStatus(string status, out string error)
+    {
+        error = string.Empty;
+        if (SelectedOrder == null) return true;
+        bool ok = _service.TrySetStatus(SelectedOrder.OrderID, status, out error);
+        Reload();
+        return ok;
+    }
+
     private void LoadLines()
     {
         Lines.Clear();
         if (SelectedOrder == null)
         {
             Title = "Выберите заказ";
+            DiscountText = string.Empty;
             TotalText = string.Empty;
             return;
         }
 
         foreach (var line in _service.GetLines(SelectedOrder.OrderID)) Lines.Add(line);
-        Title = $"Заказ № {SelectedOrder.OrderID}, {SelectedOrder.Place}";
-        TotalText = $"Итого: {Lines.Sum(l => l.Sum):0.00}";
+        Title = $"Заказ № {SelectedOrder.OrderID}, {SelectedOrder.Place} ({SelectedOrder.Status})";
+        decimal subtotal = Lines.Sum(l => l.Sum);
+        DiscountText = $"Сумма {subtotal:0.00}, скидка {SelectedOrder.DiscountPercent:0.##}%";
+        TotalText = $"Итого: {SelectedOrder.TotalAmount:0.00}";
     }
 }

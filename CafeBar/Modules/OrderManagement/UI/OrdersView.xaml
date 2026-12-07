@@ -38,6 +38,10 @@
                         Click="Discount_Click" IsEnabled="{Binding CanEditOrder}" />
 				<Button Content="Готов" Width="100" Height="34" Margin="0,0,10,6"
                         Click="Ready_Click" IsEnabled="{Binding CanMarkReady}" />
+				<Button Content="Оплатить" Width="100" Height="34" Margin="0,0,10,6"
+		Click="Pay_Click" IsEnabled="{Binding CanPay}" />
+				<Button Content="Чек" Width="100" Height="34" Margin="0,0,10,6"
+                        Click="Receipt_Click" IsEnabled="{Binding CanShowReceipt}" />
 				<Button Content="Отменить заказ" Width="130" Height="34" Margin="0,0,10,6"
                         Click="Cancel_Click" IsEnabled="{Binding CanCancel}" />
 			</WrapPanel>

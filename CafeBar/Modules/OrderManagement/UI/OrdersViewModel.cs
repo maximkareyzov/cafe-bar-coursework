@@ -34,6 +34,8 @@ public class OrdersViewModel : ViewModelBase
             OnPropertyChanged(nameof(CanEditOrder));
             OnPropertyChanged(nameof(CanMarkReady));
             OnPropertyChanged(nameof(CanCancel));
+            OnPropertyChanged(nameof(CanPay));
+            OnPropertyChanged(nameof(CanShowReceipt));
             LoadLines();
         }
     }
@@ -55,6 +57,8 @@ public class OrdersViewModel : ViewModelBase
     public bool CanEditOrder => _selectedOrder?.Status == OrderStatuses.Open;
     public bool CanMarkReady => _selectedOrder?.Status == OrderStatuses.Open;
     public bool CanCancel => _selectedOrder?.Status is OrderStatuses.Open or OrderStatuses.Ready;
+    public bool CanPay => _selectedOrder?.Status is OrderStatuses.Open or OrderStatuses.Ready;
+    public bool CanShowReceipt => _selectedOrder?.Status == OrderStatuses.Paid;
 
     public string Title
     {
@@ -114,6 +118,17 @@ public class OrdersViewModel : ViewModelBase
         error = string.Empty;
         if (SelectedOrder == null) return true;
         bool ok = _service.TrySetStatus(SelectedOrder.OrderID, status, out error);
+        Reload();
+        return ok;
+    }
+    public bool Pay(string paymentType, out string warning, out string error)
+    {
+        warning = string.Empty;
+        error = string.Empty;
+        var employee = Session.Current.Employee;
+        if (employee == null || SelectedOrder == null) return false;
+
+        bool ok = _service.TryPay(SelectedOrder.OrderID, paymentType, employee.EmployeeID, out warning, out error);
         Reload();
         return ok;
     }

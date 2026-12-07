@@ -81,4 +81,28 @@ public partial class OrdersView : UserControl
 
     private static void ShowError(string error) =>
         MessageBox.Show(error, "Заказы", MessageBoxButton.OK, MessageBoxImage.Warning);
+
+    private void Pay_Click(object sender, RoutedEventArgs e)
+    {
+        var order = ViewModel.SelectedOrder;
+        if (order == null) return;
+
+        var window = new PaymentWindow(ViewModel) { Owner = Window.GetWindow(this), ShowInTaskbar = false };
+        if (window.ShowDialog() == true) ShowReceipt(order.OrderID);
+    }
+
+    private void Receipt_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel.SelectedOrder != null) ShowReceipt(ViewModel.SelectedOrder.OrderID);
+    }
+
+    private void ShowReceipt(int orderId)
+    {
+        var window = new ReceiptWindow(ViewModel.Service.BuildReceipt(orderId))
+        {
+            Owner = Window.GetWindow(this),
+            ShowInTaskbar = false
+        };
+        window.ShowDialog();
+    }
 }

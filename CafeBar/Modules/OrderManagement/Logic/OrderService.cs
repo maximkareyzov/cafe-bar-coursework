@@ -2,6 +2,10 @@
 using CafeBar.Modules.OrderManagement.Data;
 using Microsoft.EntityFrameworkCore;
 using CafeBar.Modules.MenuManagement.Data;
+using System.Globalization;
+using System.Text;
+using CafeBar.Modules.Administration.Data;
+using CafeBar.Modules.Inventory.Logic;
 
 namespace CafeBar.Modules.OrderManagement.Logic;
 
@@ -23,12 +27,20 @@ public static class OrderTypes
         : $"Стол {stored}";
 }
 
-// статусы заказа; «Оплачен» появится на этапе 12
 public static class OrderStatuses
 {
     public const string Open = "Открыт";
     public const string Ready = "Готов";
+    public const string Paid = "Оплачен";
     public const string Cancelled = "Отменён";
+}
+
+public static class PaymentTypes
+{
+    public const string Cash = "Наличные";
+    public const string Card = "Карта";
+
+    public static readonly string[] All = { Cash, Card };
 }
 
 public class OrderRow
@@ -104,6 +116,163 @@ public class OrderService
                 TotalAmount = o.TotalAmount
             })
             .ToList();
+    }
+            // оплата: проверка остатков, списание по техкартам, смена статуса и запись в журнал - одной транзакцией
+            // warning - позиции без техкарты: по ним ничего не списывается
+    public bool TryPay(int orderId, string paymentType, int employeeId, out string warning, out string error)
+    {
+        warning = string.Empty;
+        error = string.Empty;
+
+        if (!PaymentTypes.All.Contains(paymentType))
+        {
+            error = "Выберите способ оплаты.";
+            return false;
+        }
+
+        using var db = AppDatabase.CreateContext();
+        using var transaction = db.Database.BeginTransaction();
+
+        var order = db.Orders.Include(o => o.OrderItems).ThenInclude(i => i.MenuItem)
+            .SingleOrDefault(o => o.OrderID == orderId);
+        if (order == null)
+        {
+            error = "Заказ не найден.";
+            return false;
+        }
+        if (order.Status != OrderStatuses.Open && order.Status != OrderStatuses.Ready)
+        {
+            error = $"Заказ в статусе «{order.Status}» оплатить нельзя.";
+            return false;
+        }
+        if (order.OrderItems.Count == 0)
+        {
+            error = "В заказе нет позиций.";
+            return false;
+        }
+
+        // составы всех позиций заказа одним запросом
+        var menuIds = order.OrderItems.Select(i => i.MenuItemID).Distinct().ToList();
+        var recipes = db.RecipItems.Include(r => r.Ingredient)
+            .Where(r => menuIds.Contains(r.MenuItemID)).ToList();
+
+        // сколько каждого ингредиента нужно на весь заказ
+        var need = new Dictionary<int, decimal>();
+        var ingredients = new Dictionary<int, Inventory.Data.Ingredients>();
+        foreach (var line in order.OrderItems)
+        {
+            foreach (var r in recipes.Where(r => r.MenuItemID == line.MenuItemID))
+            {
+                need[r.IngredientID] = need.GetValueOrDefault(r.IngredientID) + line.Quantity * r.Amount;
+                ingredients[r.IngredientID] = r.Ingredient;
+            }
+        }
+
+        // сначала проверяем все остатки, и только потом что-то меняем
+        var shortages = new List<string>();
+        foreach (var (id, amount) in need)
+        {
+            var ingredient = ingredients[id];
+            decimal stock = IngredientService.ParseStock(ingredient.CurrentStock);
+            if (stock < amount)
+            {
+                shortages.Add($"{ingredient.Name}: нужно {amount:0.###} {ingredient.Unit}, на складе {stock:0.###}");
+            }
+        }
+        if (shortages.Count > 0)
+        {
+            error = "Не хватает ингредиентов:\n" + string.Join("\n", shortages);
+            return false;
+        }
+
+        foreach (var (id, amount) in need)
+        {
+            var ingredient = ingredients[id];
+            decimal stock = IngredientService.ParseStock(ingredient.CurrentStock);
+            ingredient.CurrentStock = (stock - amount).ToString(CultureInfo.InvariantCulture);
+        }
+
+        var withoutCard = order.OrderItems
+            .Where(i => !recipes.Any(r => r.MenuItemID == i.MenuItemID))
+            .Select(i => i.MenuItem.Name).Distinct().ToList();
+        if (withoutCard.Count > 0)
+        {
+            warning = "Нет техкарты, остатки не списаны: " + string.Join(", ", withoutCard);
+        }
+
+        order.Status = OrderStatuses.Paid;
+        order.PaymentType = paymentType;
+        order.PaidAt = DateTime.Now;
+
+        db.AuditLogs.Add(new AuditLogs
+        {
+            EmployeeID = employeeId,
+            Action = "Оплата заказа",
+            Details = $"Заказ № {orderId}, {paymentType}, сумма {order.TotalAmount:0.00}",
+            Timestamp = DateTime.Now
+        });
+
+        db.SaveChanges();
+        transaction.Commit();
+        return true;
+    }
+
+    // чек по уже сохранённым данным: цены, надбавки и скидка берутся из заказа, а не из меню
+    public string BuildReceipt(int orderId)
+    {
+        using var db = AppDatabase.CreateContext();
+        var order = db.Orders.AsNoTracking()
+            .Include(o => o.Employee)
+            .Include(o => o.OrderItems).ThenInclude(i => i.MenuItem)
+            .Include(o => o.OrderItems).ThenInclude(i => i.OrderItemModifiers).ThenInclude(m => m.Modifier)
+            .SingleOrDefault(o => o.OrderID == orderId);
+        if (order == null) return "Заказ не найден.";
+
+        const int width = 40;
+        string line = new('-', width);
+        var sb = new StringBuilder();
+        sb.AppendLine("КАФЕ-БАР".PadLeft((width + 8) / 2));
+        sb.AppendLine($"Чек к заказу № {order.OrderID}");
+        sb.AppendLine($"Дата: {(order.PaidAt ?? order.CreatedAt):dd.MM.yyyy HH:mm}");
+        sb.AppendLine($"Место: {OrderTypes.ToDisplay(order.TableNumber)}");
+        sb.AppendLine($"Сотрудник: {order.Employee.FullName}");
+        sb.AppendLine(line);
+
+        decimal subtotal = 0;
+        foreach (var item in order.OrderItems.OrderBy(i => i.OrderItemID))
+        {
+            decimal extra = item.OrderItemModifiers.Sum(m => m.PriceExtra);
+            decimal portion = item.UnitPrice + extra;
+            decimal sum = item.Quantity * portion;
+            subtotal += sum;
+
+            sb.AppendLine(item.MenuItem.Name);
+            if (item.OrderItemModifiers.Count > 0)
+            {
+                sb.AppendLine("  + " + string.Join(", ", item.OrderItemModifiers.Select(m => m.Modifier.Name)));
+            }
+            string left = $"  {item.Quantity} x {portion:0.00}";
+            sb.AppendLine(left + sum.ToString("0.00").PadLeft(width - left.Length));
+        }
+
+        sb.AppendLine(line);
+        sb.AppendLine(Row("Сумма", subtotal, width));
+        if (order.DiscountPercent > 0)
+        {
+            sb.AppendLine(Row($"Скидка {order.DiscountPercent:0.##}%", order.TotalAmount - subtotal, width));
+        }
+        sb.AppendLine(Row("ИТОГО", order.TotalAmount, width));
+        sb.AppendLine(line);
+        sb.AppendLine($"Оплата: {order.PaymentType ?? "не оплачен"}");
+        sb.AppendLine("Спасибо за визит!");
+        return sb.ToString();
+    }
+
+    private static string Row(string title, decimal value, int width)
+    {
+        string number = value.ToString("0.00");
+        return title + number.PadLeft(width - title.Length);
+    
     }
 
     public List<OrderLineRow> GetLines(int orderId)

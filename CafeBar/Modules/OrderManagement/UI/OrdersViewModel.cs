@@ -116,8 +116,10 @@ public class OrdersViewModel : ViewModelBase
     public bool ChangeStatus(string status, out string error)
     {
         error = string.Empty;
-        if (SelectedOrder == null) return true;
-        bool ok = _service.TrySetStatus(SelectedOrder.OrderID, status, out error);
+        var employee = Session.Current.Employee;
+        if (SelectedOrder == null || employee == null) return false;
+
+        bool ok = _service.TrySetStatus(SelectedOrder.OrderID, status, employee.EmployeeID, out error);
         Reload();
         return ok;
     }

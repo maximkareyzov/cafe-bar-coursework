@@ -9,6 +9,7 @@
 		xmlns:menu="clr-namespace:CafeBar.Modules.MenuManagement.UI"
 		xmlns:tech="clr-namespace:CafeBar.Modules.TechCards.UI"
 		xmlns:ord="clr-namespace:CafeBar.Modules.OrderManagement.UI"
+		xmlns:admin="clr-namespace:CafeBar.Modules.Administration.UI"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
         Title="Кафе-бар" Height="768" Width="1366" MinHeight="600" MinWidth="1000"
@@ -44,6 +45,12 @@
 				<TabItem Header="Поступления">
 					<inv:SuppliesView Margin="0,12,0,0" DataContext="{Binding Supplies}" />
 				</TabItem>
+				<TabItem Header="Списания">
+					<inv:WriteOffsView Margin="0,12,0,0" DataContext="{Binding WriteOffs}" />
+				</TabItem>
+				<TabItem Header="Инвентаризация">
+					<inv:StocktakeView Margin="0,12,0,0" DataContext="{Binding Stocktake}" />
+				</TabItem>
 			</TabControl>
 		</DataTemplate>
 		<DataTemplate DataType="{x:Type tech:TechCardsViewModel}">
@@ -51,6 +58,9 @@
 		</DataTemplate>
 		<DataTemplate DataType="{x:Type ord:OrdersViewModel}">
 			<ord:OrdersView />
+		</DataTemplate>
+		<DataTemplate DataType="{x:Type admin:AuditViewModel}">
+			<admin:AuditView />
 		</DataTemplate>
     </Window.Resources>
     <Grid>

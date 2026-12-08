@@ -1,7 +1,7 @@
 ﻿using System.Windows;
 using CafeBar.Modules.OrderManagement.Logic;
-
 namespace CafeBar.Modules.OrderManagement.UI;
+using CafeBar.Modules.StaffManagement.Logic;
 
 public partial class DiscountWindow : Window
 {
@@ -20,7 +20,10 @@ public partial class DiscountWindow : Window
 
     private void Save_Click(object sender, RoutedEventArgs e)
     {
-        if (!_service.TrySetDiscount(_orderId, PercentBox.Text, out string error))
+        var employee = Session.Current.Employee;
+        if (employee == null) return;
+
+        if (!_service.TrySetDiscount(_orderId, PercentBox.Text, employee.EmployeeID, out string error))
         {
             ErrorText.Text = error;
             return;

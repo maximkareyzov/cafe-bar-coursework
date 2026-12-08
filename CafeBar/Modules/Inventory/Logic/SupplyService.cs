@@ -2,7 +2,7 @@
 using CafeBar.Data;
 using CafeBar.Modules.Inventory.Data;
 using Microsoft.EntityFrameworkCore;
-
+using CafeBar.Modules.Administration.Logic;
 namespace CafeBar.Modules.Inventory.Logic;
 
 // строка списка документов
@@ -136,6 +136,9 @@ public class SupplyService
                 ExpirationDate = line.ExpirationDate.Date
             });
         }
+        var supplier = db.Suppliers.Single(s => s.SupplierID == supplierId);
+        AuditService.Add(db, employeeId, "Проведено поступление",
+            $"{supplier.Name}, дата {date:dd.MM.yyyy}, позиций {lines.Count}, сумма {lines.Sum(l => l.Sum):0.00}");
 
         db.SupplyDocuments.Add(document);
         // одно сохранение - одна транзакция, документ и остатки меняются вместе

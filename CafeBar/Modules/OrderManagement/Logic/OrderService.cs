@@ -6,6 +6,7 @@ using System.Globalization;
 using System.Text;
 using CafeBar.Modules.Administration.Data;
 using CafeBar.Modules.Inventory.Logic;
+using CafeBar.Modules.Administration.Logic;
 
 namespace CafeBar.Modules.OrderManagement.Logic;
 
@@ -483,7 +484,7 @@ public class OrderService
     }
 
     // скидка на конкретный заказ, 0-100 %
-    public bool TrySetDiscount(int orderId, string text, out string error)
+    public bool TrySetDiscount(int orderId, string text, int employeeId, out string error)
     {
         error = string.Empty;
         if (!decimal.TryParse(text.Trim().Replace(',', '.'),
@@ -511,7 +512,8 @@ public class OrderService
             error = "Заказ уже нельзя изменять.";
             return false;
         }
-
+        AuditService.Add(db, employeeId, "Скидка на заказ",
+    $"Заказ № {orderId}: {order.DiscountPercent:0.##}% → {percent:0.##}%");
         order.DiscountPercent = percent;
         db.SaveChanges();
         RecalculateTotal(db, order);
@@ -519,7 +521,7 @@ public class OrderService
     }
 
     // допустимые переходы: Открыт -> Готов, Открыт/Готов -> Отменён
-    public bool TrySetStatus(int orderId, string newStatus, out string error)
+    public bool TrySetStatus(int orderId, string newStatus, int employeeId, out string error)
     {
         error = string.Empty;
         using var db = AppDatabase.CreateContext();
@@ -546,7 +548,11 @@ public class OrderService
             error = "В заказе нет позиций.";
             return false;
         }
-
+        if (newStatus == OrderStatuses.Cancelled)
+        {
+            AuditService.Add(db, employeeId, "Отмена заказа",
+                $"Заказ № {orderId}, был «{order.Status}», сумма {order.TotalAmount:0.00}");
+        }
         order.Status = newStatus;
         db.SaveChanges();
         return true;

@@ -2,6 +2,15 @@
 
 Курсовой проект: настольное приложение для управления небольшим кафе-баром. Технологии: C#, WPF, .NET 8, Entity Framework Core 8, SQLite (локальный режим) и PostgreSQL (работа по локальной сети). План реализации — в [docs/plan.md](docs/plan.md), описание базы данных — в [docs/data-model.md](docs/data-model.md), материалы к защите — в [docs/defense.md](docs/defense.md).
 
+## Скачать готовое приложение (.exe)
+
+Чтобы запустить программу на Windows 10/11 (x64) без установки Visual Studio и .NET SDK:
+
+- **Прямая ссылка:** [Скачать CafeBar.exe (v1.0)](https://github.com/maximkareyzov/cafe-bar-coursework/releases/latest/download/CafeBar.exe)
+- **Страница релизов:** [GitHub Releases](https://github.com/maximkareyzov/cafe-bar-coursework/releases)
+
+Все нужные библиотеки (.NET 8, WPF, SQLite) уже вшиты в один файл — достаточно скачать `CafeBar.exe` и запустить двойным кликом. При первом запуске программа сама создаст локальную базу и предложит создать учётную запись администратора.
+
 ## Состояние проекта
 
 - Этап 1: главное окно и переключение между разделами.

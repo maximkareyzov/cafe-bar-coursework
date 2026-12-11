@@ -55,4 +55,24 @@ public class CafeBarDbContext : DbContext
         configurationBuilder.Properties<DateTime>().HaveColumnType("datetime");
         configurationBuilder.Properties<bool>().HaveColumnType("boolean");
     }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        // в PostgreSQL нет типа datetime, поэтому меняем его на timestamp without time zone
+        if (Database.IsNpgsql())
+        {
+            foreach (var entity in modelBuilder.Model.GetEntityTypes())
+            {
+                foreach (var prop in entity.GetProperties())
+                {
+                    if (prop.ClrType == typeof(DateTime) || prop.ClrType == typeof(DateTime?))
+                    {
+                        prop.SetColumnType("timestamp without time zone");
+                    }
+                }
+            }
+        }
+    }
 }

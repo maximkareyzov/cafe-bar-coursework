@@ -60,8 +60,15 @@
 		<DataTemplate DataType="{x:Type ord:OrdersViewModel}">
 			<ord:OrdersView />
 		</DataTemplate>
-		<DataTemplate DataType="{x:Type admin:AuditViewModel}">
-			<admin:AuditView />
+		<DataTemplate DataType="{x:Type admin:AdminViewModel}">
+			<TabControl>
+				<TabItem Header="Журнал операций">
+					<admin:AuditView Margin="0,12,0,0" DataContext="{Binding Audit}" />
+				</TabItem>
+				<TabItem Header="База данных и копии">
+					<admin:DatabaseView Margin="0,12,0,0" DataContext="{Binding Database}" />
+				</TabItem>
+			</TabControl>
 		</DataTemplate>
 		<DataTemplate DataType="{x:Type rep:ReportsViewModel}">
 			<rep:ReportsView />

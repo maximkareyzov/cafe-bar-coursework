@@ -97,38 +97,46 @@ public class StockService
         else if (reason.Length == 0) error = "Укажите причину списания.";
         if (error.Length > 0) return false;
 
-        using var db = AppDatabase.CreateContext();
-        using var transaction = db.Database.BeginTransaction();
-
-        var ingredient = db.Ingredients.SingleOrDefault(i => i.IngredientID == ingredientId);
-        if (ingredient == null)
+        string localError = string.Empty;
+        bool ok = AppDatabase.RunWithRetry(() =>
         {
-            error = "Ингредиент не найден.";
-            return false;
-        }
+            localError = string.Empty;
+            using var db = AppDatabase.CreateContext();
+            using var transaction = db.Database.BeginTransaction();
 
-        decimal stock = IngredientService.ParseStock(ingredient.CurrentStock);
-        if (quantity > stock)
-        {
-            error = $"На складе только {stock:0.###} {ingredient.Unit}.";
-            return false;
-        }
+            var ingredient = db.Ingredients.SingleOrDefault(i => i.IngredientID == ingredientId);
+            if (ingredient == null)
+            {
+                localError = "Ингредиент не найден.";
+                return false;
+            }
 
-        ingredient.CurrentStock = (stock - quantity).ToString(CultureInfo.InvariantCulture);
-        db.InventoryWriteOffs.Add(new InventoryWriteOffs
-        {
-            EmployeeID = employeeId,
-            IngredientID = ingredientId,
-            Quantity = quantity,
-            Reason = reason,
-            CreatedAt = DateTime.Now
+            decimal stock = IngredientService.ParseStock(ingredient.CurrentStock);
+            if (quantity > stock)
+            {
+                localError = $"На складе только {stock:0.###} {ingredient.Unit}.";
+                return false;
+            }
+
+            ingredient.CurrentStock = (stock - quantity).ToString(CultureInfo.InvariantCulture);
+            db.InventoryWriteOffs.Add(new InventoryWriteOffs
+            {
+                EmployeeID = employeeId,
+                IngredientID = ingredientId,
+                Quantity = quantity,
+                Reason = reason,
+                CreatedAt = DateTime.Now
+            });
+            AuditService.Add(db, employeeId, "Ручное списание",
+                $"{ingredient.Name}: {quantity:0.###} {ingredient.Unit}, причина: {reason}");
+
+            db.SaveChanges();
+            transaction.Commit();
+            return true;
         });
-        AuditService.Add(db, employeeId, "Ручное списание",
-            $"{ingredient.Name}: {quantity:0.###} {ingredient.Unit}, причина: {reason}");
 
-        db.SaveChanges();
-        transaction.Commit();
-        return true;
+        error = localError;
+        return ok;
     }
 
     // инвентаризация: остаток становится фактическим, каждое расхождение попадает в журнал

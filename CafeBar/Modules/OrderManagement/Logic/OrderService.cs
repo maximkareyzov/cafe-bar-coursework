@@ -118,104 +118,115 @@ public class OrderService
             })
             .ToList();
     }
-            // оплата: проверка остатков, списание по техкартам, смена статуса и запись в журнал - одной транзакцией
-            // warning - позиции без техкарты: по ним ничего не списывается
+    // оплата: проверка остатков, списание по техкартам, смена статуса и запись в журнал - одной транзакцией
+    // warning - позиции без техкарты: по ним ничего не списывается
     public bool TryPay(int orderId, string paymentType, int employeeId, out string warning, out string error)
     {
-        warning = string.Empty;
-        error = string.Empty;
+        string localWarning = string.Empty;
+        string localError = string.Empty;
 
         if (!PaymentTypes.All.Contains(paymentType))
         {
+            warning = string.Empty;
             error = "Выберите способ оплаты.";
             return false;
         }
 
-        using var db = AppDatabase.CreateContext();
-        using var transaction = db.Database.BeginTransaction();
+        bool ok = AppDatabase.RunWithRetry(() =>
+        {
+            localWarning = string.Empty;
+            localError = string.Empty;
 
-        var order = db.Orders.Include(o => o.OrderItems).ThenInclude(i => i.MenuItem)
-            .SingleOrDefault(o => o.OrderID == orderId);
-        if (order == null)
-        {
-            error = "Заказ не найден.";
-            return false;
-        }
-        if (order.Status != OrderStatuses.Open && order.Status != OrderStatuses.Ready)
-        {
-            error = $"Заказ в статусе «{order.Status}» оплатить нельзя.";
-            return false;
-        }
-        if (order.OrderItems.Count == 0)
-        {
-            error = "В заказе нет позиций.";
-            return false;
-        }
+            using var db = AppDatabase.CreateContext();
+            using var transaction = db.Database.BeginTransaction();
 
-        // составы всех позиций заказа одним запросом
-        var menuIds = order.OrderItems.Select(i => i.MenuItemID).Distinct().ToList();
-        var recipes = db.RecipItems.Include(r => r.Ingredient)
-            .Where(r => menuIds.Contains(r.MenuItemID)).ToList();
-
-        // сколько каждого ингредиента нужно на весь заказ
-        var need = new Dictionary<int, decimal>();
-        var ingredients = new Dictionary<int, Inventory.Data.Ingredients>();
-        foreach (var line in order.OrderItems)
-        {
-            foreach (var r in recipes.Where(r => r.MenuItemID == line.MenuItemID))
+            var order = db.Orders.Include(o => o.OrderItems).ThenInclude(i => i.MenuItem)
+                .SingleOrDefault(o => o.OrderID == orderId);
+            if (order == null)
             {
-                need[r.IngredientID] = need.GetValueOrDefault(r.IngredientID) + line.Quantity * r.Amount;
-                ingredients[r.IngredientID] = r.Ingredient;
+                localError = "Заказ не найден.";
+                return false;
             }
-        }
-
-        // сначала проверяем все остатки, и только потом что-то меняем
-        var shortages = new List<string>();
-        foreach (var (id, amount) in need)
-        {
-            var ingredient = ingredients[id];
-            decimal stock = IngredientService.ParseStock(ingredient.CurrentStock);
-            if (stock < amount)
+            if (order.Status != OrderStatuses.Open && order.Status != OrderStatuses.Ready)
             {
-                shortages.Add($"{ingredient.Name}: нужно {amount:0.###} {ingredient.Unit}, на складе {stock:0.###}");
+                localError = $"Заказ в статусе «{order.Status}» оплатить нельзя.";
+                return false;
             }
-        }
-        if (shortages.Count > 0)
-        {
-            error = "Не хватает ингредиентов:\n" + string.Join("\n", shortages);
-            return false;
-        }
+            if (order.OrderItems.Count == 0)
+            {
+                localError = "В заказе нет позиций.";
+                return false;
+            }
 
-        foreach (var (id, amount) in need)
-        {
-            var ingredient = ingredients[id];
-            decimal stock = IngredientService.ParseStock(ingredient.CurrentStock);
-            ingredient.CurrentStock = (stock - amount).ToString(CultureInfo.InvariantCulture);
-        }
+            // составы всех позиций заказа одним запросом
+            var menuIds = order.OrderItems.Select(i => i.MenuItemID).Distinct().ToList();
+            var recipes = db.RecipItems.Include(r => r.Ingredient)
+                .Where(r => menuIds.Contains(r.MenuItemID)).ToList();
 
-        var withoutCard = order.OrderItems
-            .Where(i => !recipes.Any(r => r.MenuItemID == i.MenuItemID))
-            .Select(i => i.MenuItem.Name).Distinct().ToList();
-        if (withoutCard.Count > 0)
-        {
-            warning = "Нет техкарты, остатки не списаны: " + string.Join(", ", withoutCard);
-        }
+            // сколько каждого ингредиента нужно на весь заказ
+            var need = new Dictionary<int, decimal>();
+            var ingredients = new Dictionary<int, Inventory.Data.Ingredients>();
+            foreach (var line in order.OrderItems)
+            {
+                foreach (var r in recipes.Where(r => r.MenuItemID == line.MenuItemID))
+                {
+                    need[r.IngredientID] = need.GetValueOrDefault(r.IngredientID) + line.Quantity * r.Amount;
+                    ingredients[r.IngredientID] = r.Ingredient;
+                }
+            }
 
-        order.Status = OrderStatuses.Paid;
-        order.PaymentType = paymentType;
-        order.PaidAt = DateTime.Now;
+            // сначала проверяем все остатки, и только потом что-то меняем
+            var shortages = new List<string>();
+            foreach (var (id, amount) in need)
+            {
+                var ingredient = ingredients[id];
+                decimal stock = IngredientService.ParseStock(ingredient.CurrentStock);
+                if (stock < amount)
+                {
+                    shortages.Add($"{ingredient.Name}: нужно {amount:0.###} {ingredient.Unit}, на складе {stock:0.###}");
+                }
+            }
+            if (shortages.Count > 0)
+            {
+                localError = "Не хватает ингредиентов:\n" + string.Join("\n", shortages);
+                return false;
+            }
 
-        db.AuditLogs.Add(new AuditLogs
-        {
-            EmployeeID = employeeId,
-            Action = "Оплата заказа",
-            Details = $"Заказ № {orderId}, {paymentType}, сумма {order.TotalAmount:0.00}",
-            Timestamp = DateTime.Now
+            foreach (var (id, amount) in need)
+            {
+                var ingredient = ingredients[id];
+                decimal stock = IngredientService.ParseStock(ingredient.CurrentStock);
+                ingredient.CurrentStock = (stock - amount).ToString(CultureInfo.InvariantCulture);
+            }
+
+            var withoutCard = order.OrderItems
+                .Where(i => !recipes.Any(r => r.MenuItemID == i.MenuItemID))
+                .Select(i => i.MenuItem.Name).Distinct().ToList();
+            if (withoutCard.Count > 0)
+            {
+                localWarning = "Нет техкарты, остатки не списаны: " + string.Join(", ", withoutCard);
+            }
+
+            order.Status = OrderStatuses.Paid;
+            order.PaymentType = paymentType;
+            order.PaidAt = DateTime.Now;
+
+            db.AuditLogs.Add(new AuditLogs
+            {
+                EmployeeID = employeeId,
+                Action = "Оплата заказа",
+                Details = $"Заказ № {orderId}, {paymentType}, сумма {order.TotalAmount:0.00}",
+                Timestamp = DateTime.Now
+            });
+
+            db.SaveChanges();
+            transaction.Commit();
+            return true;
         });
 
-        db.SaveChanges();
-        transaction.Commit();
-        return true;
+        warning = localWarning;
+        error = localError;
+        return ok;
     }
 
     // чек по уже сохранённым данным: цены, надбавки и скидка берутся из заказа, а не из меню

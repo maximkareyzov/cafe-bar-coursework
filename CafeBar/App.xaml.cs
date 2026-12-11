@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Markup;
+using System.Windows.Threading;
 using CafeBar.Data;
+using CafeBar.Modules.Administration.Logic;
 using CafeBar.Modules.StaffManagement.Logic;
 using CafeBar.Modules.StaffManagement.UI;
 
@@ -9,6 +11,9 @@ namespace CafeBar;
 
 public partial class App : Application
 {
+    private readonly BackupService _backups = new();
+    private DispatcherTimer? _backupTimer;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -28,13 +33,19 @@ public partial class App : Application
         catch (Exception ex)
         {
             MessageBox.Show(
-                $"Не удалось открыть базу данных.\n\nФайл: {AppDatabase.FilePath}\n\n{ex.Message}",
+                $"Не удалось открыть базу данных.\n\nПодключение: {AppDatabase.ConnectionSummary}\n\n{ex.Message}",
                 "Кафе-бар",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
             Shutdown(1);
             return;
         }
+
+        // ежедневное резервное копирование при запуске и раз в час, если программа работает долго
+        _backups.RunDailyBackupIfNeeded(out _, out _);
+        _backupTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(1) };
+        _backupTimer.Tick += (_, _) => _backups.RunDailyBackupIfNeeded(out _, out _);
+        _backupTimer.Start();
 
         StartSession();
     }

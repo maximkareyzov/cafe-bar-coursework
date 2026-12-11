@@ -79,7 +79,7 @@ public class MainViewModel : ViewModelBase
             "Склад" => new InventoryViewModel(),
             "Техкарты" => new TechCardsViewModel(),
             "Заказы" => new OrdersViewModel(),
-            "Администрирование" => new AuditViewModel(),
+            "Администрирование" => new AdminViewModel(),
             "Отчёты" => new ReportsViewModel(),
             _ => null
         };

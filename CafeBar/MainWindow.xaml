@@ -10,6 +10,7 @@
 		xmlns:tech="clr-namespace:CafeBar.Modules.TechCards.UI"
 		xmlns:ord="clr-namespace:CafeBar.Modules.OrderManagement.UI"
 		xmlns:admin="clr-namespace:CafeBar.Modules.Administration.UI"
+		xmlns:rep="clr-namespace:CafeBar.Modules.Analytics.UI"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
         Title="Кафе-бар" Height="768" Width="1366" MinHeight="600" MinWidth="1000"
@@ -61,6 +62,9 @@
 		</DataTemplate>
 		<DataTemplate DataType="{x:Type admin:AuditViewModel}">
 			<admin:AuditView />
+		</DataTemplate>
+		<DataTemplate DataType="{x:Type rep:ReportsViewModel}">
+			<rep:ReportsView />
 		</DataTemplate>
     </Window.Resources>
     <Grid>

@@ -7,6 +7,7 @@ using CafeBar.Modules.Inventory.UI;
 using CafeBar.Modules.TechCards.UI;
 using CafeBar.Modules.OrderManagement.UI;
 using CafeBar.Modules.Administration.UI;
+using CafeBar.Modules.Analytics.UI;
 
 namespace CafeBar.ViewModels;
 
@@ -79,6 +80,7 @@ public class MainViewModel : ViewModelBase
             "Техкарты" => new TechCardsViewModel(),
             "Заказы" => new OrdersViewModel(),
             "Администрирование" => new AuditViewModel(),
+            "Отчёты" => new ReportsViewModel(),
             _ => null
         };
     }
